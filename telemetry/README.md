@@ -1,1 +1,2 @@
-Generated telemetry CSV files produced by the SITL flight software, plus the telemetry format specification. Owner: Deniz Gürkan.
+Telemetry CSV files and their format specification. Owner: Deniz.
+See [TELEMETRY_FORMAT.md](TELEMETRY_FORMAT.md) for the full column and state definitions.

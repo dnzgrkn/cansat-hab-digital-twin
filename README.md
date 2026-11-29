@@ -22,9 +22,11 @@ The mission is adapted to a 25 km balloon release instead of the standard rocket
 
 ```mermaid
 flowchart LR
-    A[FreeCAD\nCAD model] --> B[Python\nDescent model]
-    B --> C[Salome + Elmer\nFEA / Thermal]
-    C --> D[Python SITL\nFlight software]
+    A[SolidWorks\nCAD model] --> B[Python\nDescent model]
+    A --> SW[SolidWorks\nFlow Simulation\nCFD]
+    A --> C[SolidWorks\nSimulation\nFEA / Thermal]
+    B --> D[Python SITL\nFlight software]
+    C --> G
     D --> E[Telemetry CSV]
     E --> F[NASA Open MCT\nGround station]
     E --> G[Unity XR\nVisualization]
@@ -38,15 +40,17 @@ flowchart LR
 |---|---|---|
 | `docs/` | Proposal, requirements, meeting notes, final report | Mustafa Kayaküçük |
 | `params/` | Shared mission parameters (`mission_params.yaml`) | Mustafa Kayaküçük |
-| `cad/` | FreeCAD models (`.FCStd`) and exports (`.step`, `.obj`, `.fbx`) | Ege Tamsöz |
+| `cad/` | SolidWorks models (`.SLDPRT` / `.SLDASM`) and exports (`.step`, `.stl`) | Ege Tamsöz |
 | `descent/` | Python descent & parachute model | Hüseyin Bilek, Caner Kocabaş |
-| `analysis/structural/` | Salome meshes + Elmer structural/aerodynamic cases | Caner Kocabaş, Ege Tamsöz |
-| `analysis/thermal/` | Elmer thermal simulation cases | Hüseyin Bilek |
+| `analysis/structural/` | SolidWorks Simulation structural/aerodynamic cases | Caner Kocabaş, Ege Tamsöz |
+| `analysis/thermal/` | SolidWorks Simulation thermal cases | Hüseyin Bilek |
 | `flight_software/` | Python SITL state machine and telemetry generator | Deniz Gürkan |
 | `telemetry/` | Generated telemetry CSV files + format spec | Deniz Gürkan |
 | `ground_station/` | NASA Open MCT setup and plugins | Mehmet Mert Eser |
 | `xr/` | Unity XR project root | Furkan Tagil |
-| `tools/` | Shared utility scripts (VTK → Unity, format checks) | Mehmet Mert Eser |
+| `tools/` | Shared utility scripts (FEA CSV → Unity, format checks) | Mehmet Mert Eser |
+
+See [docs/DATA_FORMATS.md](docs/DATA_FORMATS.md) for the full data exchange specification and [docs/DECISIONS.md](docs/DECISIONS.md) for the tool-chain decision log.
 
 ---
 
@@ -73,9 +77,7 @@ flowchart LR
 | [Git](https://git-scm.com) | 2.40+ | Version control |
 | [Git LFS](https://git-lfs.com) | 3.0+ | Large file storage |
 | Python | 3.11+ | Descent model, SITL, tools |
-| [FreeCAD](https://www.freecad.org) | 0.21+ | CAD modelling |
-| [Salome](https://www.salome-platform.org) | 9.x | FEA meshing |
-| [Elmer FEM](https://www.elmerfem.org) | 9.x | FEA / thermal solver |
+| SolidWorks (+ Flow Simulation + Simulation) | 2023+ | CAD, CFD and FEA — required only for CAD/analysis owners; everyone else uses the STEP/STL exports |
 | [Unity Hub + LTS Editor](https://unity.com/download) | 2022 LTS | XR visualization |
 | [Node.js](https://nodejs.org) | 20 LTS | NASA Open MCT |
 
