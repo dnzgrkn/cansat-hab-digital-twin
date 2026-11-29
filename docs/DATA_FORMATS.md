@@ -1,8 +1,8 @@
-# Data Formats and Conventions (v1)
+# Data Formats and Conventions (v2)
 
 This file defines how data moves between our parts of the project. Everyone reads from and writes to these formats, so that nobody has to wait for anybody else: until the real data exists, you can work with a dummy file in the same format.
 
-**Status:** v1 draft by Deniz. Send revision requests by **Sunday, November 29**. After that, changes go through a PR to this file.
+**Status:** v2 – updated for the SolidWorks tool chain. Changes go through a PR to this file.
 
 ---
 
@@ -15,7 +15,7 @@ This file defines how data moves between our parts of the project. Everyone read
 | CSV | UTF-8, comma `,` as delimiter, dot `.` as decimal separator, one header row, no index column |
 | Time | `t_s` = seconds since **balloon launch** (t = 0). Same clock in every file. |
 | Booleans | `0` / `1` |
-| File names | lowercase, underscores, version suffix: `container_stowed_v1.step`, `trajectory_v2.csv` |
+| File names | lowercase, underscores, version suffix: `container_v1.step`, `trajectory_v2.csv` |
 | Versions | Never silently overwrite an exchange file. Bump the version (`_v2`) and say what changed in the PR. |
 | Shared values | Only in `params/mission_params.yaml`. Never hard-code them. |
 
@@ -34,7 +34,7 @@ This file defines how data moves between our parts of the project. Everyone read
 - Origin: center of the container's bottom face.
 - +Z: along the container axis, toward the top (parachute side).
 - +X, +Y: right-handed, +X toward the PocketQube deployment rail opening.
-- The FEA and thermal meshes MUST use the same frame as the CAD, so results can be put back on the model in Unity.
+- The FEA and thermal results MUST use the same frame as the CAD, so results can be put back on the model in Unity.
 
 Note for Unity: Unity is Y-up, left-handed. The conversion (Z-up → Y-up) is done only on the Unity side.
 
@@ -46,15 +46,17 @@ Note for Unity: Unity is Y-up, left-handed. The conversion (Z-up → Y-up) is do
 
 | Use | Format | Location | Notes |
 |---|---|---|---|
-| Source | `.FCStd` | `cad/` | FreeCAD native, mm |
-| Analysis (Salome) | `.step` (AP214) | `cad/exports/` | STEP stores units, Salome converts to m |
-| Unity | `.obj` or `.fbx` | `cad/exports/` | mm is fine; Furkan scales and simplifies in Blender |
+| Source | `.SLDPRT` / `.SLDASM` | `cad/` | SolidWorks native, mm |
+| Analysis | `.step` (AP214) | `cad/exports/` | STEP stores units; mm |
+| Unity | `.stl` (fine resolution) | `cad/exports/` | SolidWorks STL options: custom, small deviation/angle — the container at coarse resolution has only ~580 triangles, too few for smooth color maps; mm is fine; Furkan scales in Blender |
 
 Required files (each part as a separate solid, named the same in every export):
 
-- `container_stowed_vN.step` / `.obj`
-- `pocketqube_stowed_vN.step` / `.obj`
-- `pocketqube_deployed_vN.step` / `.obj` (solar panels open, boom extended)
+- `container_stowed_vN.step` / `container_stowed_vN.stl`
+- `pocketqube_stowed_vN.step` / `pocketqube_stowed_vN.stl`
+- `pocketqube_deployed_vN.step` / `pocketqube_deployed_vN.stl` (solar panels open, boom extended)
+
+File names: lowercase, no spaces, version suffix (e.g. `container_v2.step`, `assembly_v2.stl`).
 
 Part names inside the files: `container_shell`, `container_top_disk`, `container_bottom_disk`, `pq_body`, `pq_panel_left`, `pq_panel_right`, `pq_boom`, `pq_rail`.
 
@@ -130,31 +132,34 @@ These column names and states will be checked against the AAS 2027 telemetry fie
 
 ### 3.4 FEA and thermal → Unity (Caner, Hüseyin → Mehmet, Furkan)
 
-Format: **`.vtu`** (VTK unstructured grid). Elmer writes this directly.
+FEA is done in **SolidWorks Simulation** (replaces Salome + Elmer).
 
-- Location: `analysis/structural/results/` and `analysis/thermal/results/`
-- Mesh in the **body frame** (section 2), units **m**.
-- Required point-data fields:
+**Step 1 – Raw export (Caner, Hüseyin)**
+- Run every study on the current CAD assembly, in the **default coordinate system**
+  (body frame, section 2: origin at the container's bottom-face center, +Z up).
+- Export nodal results with Results → List (node number, X, Y, Z, value) and save as CSV.
+- Location: `analysis/<structural|thermal>/raw/<case>_<field>_vN.csv` (unchanged SolidWorks output).
 
-| Field | Meaning | Unit |
-|---|---|---|
-| `von_mises_pa` | von Mises stress | Pa |
-| `displacement_m` | displacement vector | m |
-| `temperature_c` | temperature | °C |
+**Step 2 – Standard CSV (Mehmet, `tools/fea_to_unity.py`)**
+- Location: `analysis/<structural|thermal>/results/<case>_vN.csv`
+- Units: SI (m, Pa, °C).
 
-Case names (one file per case):
+      node_id,x_m,y_m,z_m,von_mises_pa,ux_m,uy_m,uz_m,temperature_c
 
-- `opening_shock_vN.vtu`
-- `drop_30g_vN.vtu`
-- `thermal_cold_vN.vtu` (−56 °C)
-- `thermal_hot_vN.vtu` (+60 °C)
+- Fields a case does not have are written as `0` (e.g. temperature in a structural case).
+- The exact raw column names and units depend on the SolidWorks version; the converter is written after the first sample export.
 
-Each case also gets a short summary CSV: `<case>_summary_vN.csv`
+**Step 3 – Unity (Furkan)**
+- For every vertex of the Unity mesh, take the value of the nearest FEA node
+  (after converting Unity Y-up back to the body frame and m ↔ mm) and color it with a fixed colormap.
+- The Unity mesh comes from a fine-resolution STL export of the same CAD version.
+- Optional: show the displaced shape with an exaggeration factor.
 
-```
-case,max_von_mises_pa,yield_strength_pa,factor_of_safety,
-max_displacement_m,min_temp_c,max_temp_c
-```
+Case names: `opening_shock`, `drop_30g`, `thermal_cold`, `thermal_hot`.
+
+Each case also gets a summary CSV: `<case>_summary_vN.csv`
+
+    case,max_von_mises_pa,yield_strength_pa,factor_of_safety,max_displacement_m,min_temp_c,max_temp_c
 
 ---
 
@@ -178,4 +183,13 @@ trajectory_rate_hz: 10
 | CAD exports + mass table | Ege | Caner, Hüseyin, Furkan, Mustafa |
 | `trajectory_*.csv`, `events_*.csv` | Hüseyin, Caner | Deniz, Furkan |
 | `telemetry_*.csv` | Deniz | Mehmet, Furkan |
-| `*.vtu` + summaries | Caner, Hüseyin | Mehmet, Furkan, Mustafa |
+| FEA standard CSV + summaries | Caner, Hüseyin (raw), Mehmet (standard CSV) | Furkan, Mustafa |
+
+---
+
+## Changelog
+
+| Version | Date | Summary |
+|---|---|---|
+| v1 | 2026-11-26 | First version. |
+| v2 | 2026-11-29 | SolidWorks CAD (replaces FreeCAD); SolidWorks Simulation FEA (replaces Salome + Elmer); new FEA → Unity format (section 3.4). |

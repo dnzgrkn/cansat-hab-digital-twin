@@ -1,1 +1,1 @@
-Finite element analysis cases split into structural/ (Salome meshes + Elmer structural) and thermal/ (Elmer thermal). Owners: see subdirectory READMEs.
+FEA cases run in SolidWorks Simulation, split into structural/ and thermal/. Raw SolidWorks CSV exports go in raw/; standardised results go in results/. Owners: see subdirectory READMEs.

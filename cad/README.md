@@ -1,1 +1,1 @@
-FreeCAD models (.FCStd) and exported geometry (.step, .obj, .fbx) for the PocketQube container and structure. Owner: Ege Tamsöz.
+SolidWorks models (.SLDPRT / .SLDASM) and exported geometry (.step, .stl) for the PocketQube container and structure. Owner: Ege Tamsöz.
